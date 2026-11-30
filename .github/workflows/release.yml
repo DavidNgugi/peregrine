@@ -96,7 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sidecars-${{ matrix.label }}
-          path: dist/sidecars/${{ matrix.arch }}/ffprobe
+          path: dist/sidecars/${{ matrix.arch }}/
           if-no-files-found: error
 
   # One native build per platform we ship, because a Tauri bundle is not

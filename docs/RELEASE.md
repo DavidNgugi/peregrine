@@ -94,7 +94,10 @@ extra file, not a condition for the release.
 | `linux-x86_64` | Linux x86_64 | deb and AppImage |
 
 Each bundle carries the application, the staged `mpv` and `ffprobe` sidecars
-where the platform uses them, `THIRD_PARTY.md`, and the files under
+where the platform uses them. macOS bundles also carry the LGPL-only `ffmpeg`
+build required by the LAN HLS transcode path; the release workflow uploads both
+macOS binaries together so the app launched from Finder can resolve them. The
+bundle also carries `THIRD_PARTY.md` and the files under
 `notices/`, including the source offer. Only macOS has been exercised end to
 end; Windows and Linux artefacts are built but not yet run.
 

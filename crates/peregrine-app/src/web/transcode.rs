@@ -479,14 +479,8 @@ pub(crate) fn locate_probe() -> PathBuf {
             return path;
         }
     }
-    if let Ok(executable) = std::env::current_exe()
-        && let Some(directory) = executable.parent()
-    {
-        for candidate in [
-            directory.join("ffprobe"),
-            directory.join("sidecars/ffprobe"),
-            directory.join("sidecars/ffprobe/ffprobe"),
-        ] {
+    if let Ok(executable) = std::env::current_exe() {
+        for candidate in sidecar_candidates(&executable, "ffprobe") {
             if candidate.is_file() {
                 return candidate;
             }
@@ -508,20 +502,32 @@ pub(crate) fn locate() -> PathBuf {
             return path;
         }
     }
-    if let Ok(executable) = std::env::current_exe()
-        && let Some(directory) = executable.parent()
-    {
-        for candidate in [
-            directory.join("ffmpeg"),
-            directory.join("sidecars/ffmpeg"),
-            directory.join("sidecars/ffmpeg/ffmpeg"),
-        ] {
+    if let Ok(executable) = std::env::current_exe() {
+        for candidate in sidecar_candidates(&executable, "ffmpeg") {
             if candidate.is_file() {
                 return candidate;
             }
         }
     }
     PathBuf::from("ffmpeg")
+}
+
+/// The resource directory is a sibling of `Contents/MacOS` in a macOS app bundle. Tauri places
+/// resources there, so checking only beside the executable makes a correctly bundled sidecar look
+/// missing when the app is launched from Finder rather than the development shell.
+fn sidecar_candidates(executable: &Path, name: &str) -> Vec<PathBuf> {
+    let Some(directory) = executable.parent() else {
+        return Vec::new();
+    };
+    let mut candidates = vec![
+        directory.join(name),
+        directory.join("sidecars").join(name),
+        directory.join("sidecars").join(name).join(name),
+    ];
+    if let Some(contents) = directory.parent() {
+        candidates.push(contents.join("Resources/sidecars").join(name));
+    }
+    candidates
 }
 
 /// Whether a name is one of the files a transcode session may serve.
@@ -546,8 +552,9 @@ pub fn valid_hls_file(name: &str) -> bool {
 mod tests {
     use super::{
         AudioStreamChoice, TranscodeSource, Transcoder, choose_audio_stream, parse_duration_ms,
-        valid_hls_file, video_arguments,
+        sidecar_candidates, valid_hls_file, video_arguments,
     };
+    use std::path::Path;
 
     #[test]
     fn a_probed_duration_is_whole_milliseconds_and_junk_is_none() {
@@ -604,6 +611,16 @@ mod tests {
         );
         let first = r#"{"streams":[{"index":5,"tags":{"language":"eng"}}]}"#;
         assert_eq!(choose_audio_stream(first, Some("en")).ordinal, 0);
+    }
+
+    #[test]
+    fn packaged_macos_sidecars_are_found_in_contents_resources() {
+        let executable = Path::new("/Applications/Peregrine.app/Contents/MacOS/peregrine-desktop");
+        let candidates = sidecar_candidates(executable, "ffmpeg");
+
+        assert!(candidates.iter().any(|candidate| {
+            candidate == Path::new("/Applications/Peregrine.app/Contents/Resources/sidecars/ffmpeg")
+        }));
     }
 
     #[test]
